@@ -27,7 +27,13 @@ import { LeadsPage } from "./pages/Leads";
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      retry: (count, err) => !(err instanceof ApiError && [401, 403, 404].includes(err.status)) && count < 2,
+      // A server that is starting up takes up to a minute to answer, so an
+      // unreachable server is retried for longer (2+4+8+16+16 s) than an error.
+      retry: (count, err) => {
+        if (err instanceof ApiError && [401, 403, 404].includes(err.status)) return false;
+        return count < (err instanceof ApiError && err.code === "NETWORK" ? 5 : 2);
+      },
+      retryDelay: (count) => Math.min(2000 * 2 ** count, 16000),
       refetchOnWindowFocus: true,
       staleTime: 3000,
     },

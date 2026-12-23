@@ -58,7 +58,7 @@ export async function api<T = unknown>(path: string, opts: Opts = {}): Promise<T
   } catch (err) {
     if ((err as Error).name === "AbortError") throw err;
     throw new ApiError(
-      "Cannot reach the server. If it was idle it may be waking up — wait 30 seconds and try again.",
+      "Cannot reach the server right now — it may be starting up. Wait a minute, then check the page before trying again.",
       0,
       "NETWORK",
     );
@@ -113,6 +113,8 @@ export type Status = {
   dailyLimit: number | null;
   warmupDay: number | null;
   businessName: string;
+  /** Setup problems the owner must fix on the server, in words. */
+  warnings?: string[];
 };
 
 export type Contact = {

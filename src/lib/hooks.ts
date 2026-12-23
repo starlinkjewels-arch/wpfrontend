@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { api, type AiStatus, type ContactsMeta, type Settings, type Status } from "./api";
+import { api, ApiError, type AiStatus, type ContactsMeta, type Settings, type Status } from "./api";
 
 /** Whether AI can be used right now, the model, and today's usage. */
 export function useAiStatus() {
@@ -15,6 +15,17 @@ export function useStatus() {
     refetchInterval: (q) => (q.state.data?.wa.status === "connected" ? 5000 : 2500),
     refetchIntervalInBackground: false,
   });
+}
+
+/**
+ * True while the server cannot be reached at all (asleep, restarting,
+ * offline). The last status stays on screen meanwhile, so without this the
+ * sidebar would keep saying "WhatsApp connected" about a server that is down.
+ */
+export function useServerUnreachable() {
+  const { error, failureReason } = useStatus();
+  const e = (error ?? failureReason) as ApiError | null;
+  return e instanceof ApiError && e.code === "NETWORK";
 }
 
 export function useMeta() {

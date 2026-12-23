@@ -3,10 +3,10 @@ import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import clsx from "clsx";
 import {
   ChevronsUpDown, FlaskConical, LogOut, Menu as MenuIcon, Moon, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings, Smartphone, Sun, WifiOff, X,
-  Home, Megaphone, Users, MessagesSquare, Keyboard, Gauge,
+  Home, Megaphone, Users, MessagesSquare, Keyboard, Gauge, Loader2, ShieldAlert,
 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useStatus } from "../lib/hooks";
+import { useServerUnreachable, useStatus } from "../lib/hooks";
 import { auth } from "../lib/api";
 import { local } from "../lib/storage";
 import { ALL_NAV, MOD_KEY, NAV_SECTIONS, SETTINGS_ITEM, type NavItem } from "../lib/nav";
@@ -82,8 +82,9 @@ export function Layout() {
     navigate("/login", { replace: true });
   };
 
+  const unreachable = useServerUnreachable();
   const onConnectPage = location.pathname === "/whatsapp";
-  const disconnected = status && status.wa.status !== "connected" && !onConnectPage;
+  const disconnected = !unreachable && status && status.wa.status !== "connected" && !onConnectPage;
 
   return (
     <div className="min-h-dvh lg:flex">
@@ -113,6 +114,24 @@ export function Layout() {
       {mobileNav && <MobileNav onClose={() => setMobileNav(false)} dark={dark} onTheme={toggle} onSignOut={signOut} />}
 
       <main className="min-w-0 flex-1 pb-24 lg:pb-0">
+        {unreachable && (
+          <Banner tone="warn">
+            <Loader2 className="size-4 shrink-0 animate-spin" />
+            <span className="min-w-0 flex-1">
+              <b>Reconnecting to the server…</b>{" "}
+              <span className="hidden sm:inline">It may be starting up, which can take up to a minute. This page updates by itself — please wait before sending anything.</span>
+            </span>
+          </Banner>
+        )}
+        {!unreachable &&
+          status?.warnings?.map((w) => (
+            <Banner key={w} tone="danger">
+              <ShieldAlert className="size-4 shrink-0" />
+              <span className="min-w-0 flex-1">
+                <b>Server setup needs fixing:</b> {w}
+              </span>
+            </Banner>
+          ))}
         {disconnected && (
           <Banner tone="danger" onClick={() => navigate("/whatsapp")}>
             <WifiOff className="size-4 shrink-0" />
@@ -326,9 +345,17 @@ function UsageCard({ onClick }: { onClick?: () => void }) {
 
 function WaRow({ collapsed, onClick }: { collapsed: boolean; onClick?: () => void }) {
   const { data } = useStatus();
+  const unreachable = useServerUnreachable();
   const navigate = useNavigate();
-  const connected = data?.wa.status === "connected";
-  const label = connected ? "WhatsApp connected" : data?.wa.status === "qr" ? "Scan QR to connect" : "WhatsApp offline";
+  const connected = !unreachable && data?.wa.status === "connected";
+  const label = unreachable
+    ? "Server not reachable"
+    : connected
+      ? "WhatsApp connected"
+      : data?.wa.status === "qr"
+        ? "Scan QR to connect"
+        : "WhatsApp offline";
+  const hint = unreachable ? "Reconnecting…" : connected ? data?.wa.phoneDisplay : "Tap to connect your number";
   return (
     <Tip label={label} hint={connected ? data?.wa.phoneDisplay ?? undefined : undefined} show={collapsed}>
       <button
@@ -343,7 +370,7 @@ function WaRow({ collapsed, onClick }: { collapsed: boolean; onClick?: () => voi
         {!collapsed && (
           <span className="min-w-0 flex-1 leading-tight">
             <span className={clsx("block truncate text-[13px] font-medium", connected ? "text-ink" : "text-danger")}>{label}</span>
-            <span className="block truncate text-[11.5px] text-ink-3">{connected ? data?.wa.phoneDisplay : "Tap to connect your number"}</span>
+            <span className="block truncate text-[11.5px] text-ink-3">{hint}</span>
           </span>
         )}
       </button>
@@ -393,12 +420,13 @@ function MobileNav({ onClose, dark, onTheme, onSignOut }: { onClose: () => void;
 
 function WaDot() {
   const { data } = useStatus();
+  const unreachable = useServerUnreachable();
   const navigate = useNavigate();
-  const connected = data?.wa.status === "connected";
+  const connected = !unreachable && data?.wa.status === "connected";
   return (
     <button onClick={() => navigate("/whatsapp")} className="flex items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-1 text-[12px] font-medium" aria-label="WhatsApp connection">
       <span className={clsx("size-2 rounded-full", connected ? "bg-emerald-500" : "animate-pulse-dot bg-danger")} />
-      {connected ? "Live" : "Offline"}
+      {connected ? "Live" : unreachable ? "Reconnecting" : "Offline"}
     </button>
   );
 }

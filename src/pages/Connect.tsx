@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Smartphone, LogOut, ShieldAlert, Loader2, MoreVertical, Link2, ScanLine, Info } from "lucide-react";
 import { toast } from "sonner";
 import { post } from "../lib/api";
-import { useStatus } from "../lib/hooks";
+import { useServerUnreachable, useStatus } from "../lib/hooks";
 import { Button, Callout, Card, PageHeader, useConfirm } from "../components/ui";
 
 const STEPS = [
@@ -14,6 +14,7 @@ const STEPS = [
 
 export function ConnectPage() {
   const { data, isLoading } = useStatus();
+  const unreachable = useServerUnreachable();
   const confirm = useConfirm();
   const qc = useQueryClient();
   const wa = data?.wa;
@@ -52,6 +53,12 @@ export function ConnectPage() {
         <Card className="flex flex-col items-center justify-center p-8 text-center">
           {isLoading ? (
             <Loader2 className="size-8 animate-spin text-ink-3" />
+          ) : unreachable ? (
+            <>
+              <Loader2 className="size-10 animate-spin text-ink-3" />
+              <h2 className="mt-5 text-lg font-semibold">Reconnecting to the server…</h2>
+              <p className="mt-1 max-w-xs text-sm text-ink-2">The server is starting up or restarting. This can take up to a minute — the page updates by itself.</p>
+            </>
           ) : wa?.status === "connected" ? (
             <>
               <div className="relative">
